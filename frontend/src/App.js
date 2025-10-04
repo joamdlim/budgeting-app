@@ -3,7 +3,6 @@ import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import styled from 'styled-components';
 import CalendarWithDragDrop from './components/CalendarWithDragDrop';
 import Dashboard from './components/Dashboard';
-import { v4 as uuidv4 } from 'uuid';
 import './App.css';
 
 const AppContainer = styled.div`
@@ -54,31 +53,112 @@ function App() {
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [currentDate, setCurrentDate] = useState(new Date());
 
+  // Load transactions from API
   useEffect(() => {
-    const savedEvents = localStorage.getItem('calendarEvents');
-    if (savedEvents) {
-      setCalendarEvents(JSON.parse(savedEvents));
-    }
+    loadTransactions();
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem('calendarEvents', JSON.stringify(calendarEvents));
-  }, [calendarEvents]);
-
-  const onAddEvent = (event) => {
-    setCalendarEvents(prev => [...prev, { ...event, id: uuidv4() }]);
+  const loadTransactions = async () => {
+    try {
+      const response = await fetch('http://localhost:4000/api/transactions-simple');
+      const data = await response.json();
+      
+      if (data.success) {
+        const transactions = data.data.map(t => ({
+          id: t._id,
+          title: t.description,
+          amount: t.amount,
+          type: t.type,
+          category: t.category?.name,
+          start: new Date(t.date),
+          end: new Date(t.date),
+          color: t.type === 'income' ? '#3498db' : '#e74c3c'
+        }));
+        setCalendarEvents(transactions);
+      }
+    } catch (error) {
+      console.error('Failed to load transactions:', error);
+    }
   };
 
-  const onUpdateAmount = (eventId, amount) => {
-    setCalendarEvents(prev =>
-      prev.map(event =>
-        event.id === eventId ? { ...event, amount: parseFloat(amount) || 0 } : event
-      )
-    );
+  const onAddEvent = async (event) => {
+    try {
+      const transactionData = {
+        description: event.title,
+        amount: event.amount,
+        type: event.type,
+        date: event.start
+      };
+
+      const response = await fetch('http://localhost:4000/api/transactions-simple', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(transactionData),
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        const newTransaction = {
+          id: data.data._id,
+          title: data.data.description,
+          amount: data.data.amount,
+          type: data.data.type,
+          category: data.data.category?.name,
+          start: new Date(data.data.date),
+          end: new Date(data.data.date),
+          color: data.data.type === 'income' ? '#3498db' : '#e74c3c'
+        };
+        
+        setCalendarEvents(prev => [...prev, newTransaction]);
+        console.log('✅ Transaction saved to MongoDB!', newTransaction);
+      }
+    } catch (error) {
+      console.error('Failed to create transaction:', error);
+      alert('Failed to save transaction');
+    }
   };
 
-  const onDeleteEvent = (eventId) => {
-    setCalendarEvents(prev => prev.filter(e => e.id !== eventId));
+  const onUpdateAmount = async (eventId, amount) => {
+    try {
+      const response = await fetch(`http://localhost:4000/api/transactions-simple/${eventId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ amount: parseFloat(amount) }),
+      });
+
+      if (response.ok) {
+        setCalendarEvents(prev =>
+          prev.map(event =>
+            event.id === eventId ? { ...event, amount: parseFloat(amount) } : event
+          )
+        );
+        console.log('✅ Transaction updated in MongoDB!');
+      }
+    } catch (error) {
+      console.error('Failed to update transaction:', error);
+      alert('Failed to update transaction');
+    }
+  };
+
+  const onDeleteEvent = async (eventId) => {
+    try {
+      const response = await fetch(`http://localhost:4000/api/transactions-simple/${eventId}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        setCalendarEvents(prev => prev.filter(e => e.id !== eventId));
+        console.log('✅ Transaction deleted from MongoDB!');
+      }
+    } catch (error) {
+      console.error('Failed to delete transaction:', error);
+      alert('Failed to delete transaction');
+    }
   };
 
   return (

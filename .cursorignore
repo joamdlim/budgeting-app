@@ -1,0 +1,5 @@
+# Allow .env files for AI assistance
+!.env
+!backend/.env
+!backend/.env.example
+!frontend/.env

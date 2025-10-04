@@ -80,7 +80,7 @@ const Select = styled.select`
 const ButtonGroup = styled.div` display: flex; gap: 10px; justify-content: flex-end; `;
 const Button = styled.button`
   padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500;
-  ${props => props.primary ? 'background:#3498db;color:white;' : 'background:#ecf0f1;color:#2c3e50;'}
+  ${props => props.$primary ? 'background:#3498db;color:white;' : 'background:#ecf0f1;color:#2c3e50;'}
   &:hover { opacity: 0.9; }
 `;
 
@@ -221,7 +221,7 @@ const CalendarWithDragDrop = ({ events, onUpdateAmount, onDeleteEvent, onAddEven
             endAccessor="end"
             style={{ height: '100%' }}
             eventStyleGetter={eventStyleGetter}
-            view="month"
+            defaultView="month"
             date={currentDate}
             onNavigate={onDateChange}
             toolbar={false}
@@ -262,7 +262,7 @@ const CalendarWithDragDrop = ({ events, onUpdateAmount, onDeleteEvent, onAddEven
 
             <ButtonGroup>
               <Button onClick={handleCloseEventModal}>Cancel</Button>
-              <Button primary onClick={handleSaveAmount}>Save</Button>
+              <Button $primary onClick={handleSaveAmount}>Save</Button>
             </ButtonGroup>
           </ModalContent>
         </EventModal>
@@ -355,7 +355,7 @@ const CalendarWithDragDrop = ({ events, onUpdateAmount, onDeleteEvent, onAddEven
 
             <ButtonGroup>
               <Button onClick={closeCreateModal}>Cancel</Button>
-              <Button primary onClick={saveCreate}>Add</Button>
+              <Button $primary onClick={saveCreate}>Add</Button>
             </ButtonGroup>
           </ModalContent>
         </EventModal>
