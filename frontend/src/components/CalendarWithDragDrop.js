@@ -10,8 +10,11 @@ const CalendarContainer = styled.div`
   background: white;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-  height: 600px;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;       /* take remaining height */
+  min-height: 0; /* enable child to size */
 `;
 
 const MonthNavigation = styled.div`
@@ -44,9 +47,11 @@ const MonthTitle = styled.h3`
 `;
 
 const CalendarWrapper = styled.div`
-  height: calc(100% - 60px);
+  flex: 1;          /* fill below the month nav */
   position: relative;
+  min-height: 0;
 `;
+
 
 const EventModal = styled.div`
   position: fixed; inset: 0;
@@ -69,7 +74,7 @@ const Label = styled.label` display: block; margin-bottom: 6px; font-weight: 500
 
 const Input = styled.input`
   width: 100%; padding: 10px; border: 2px solid #ecf0f1; border-radius: 4px; font-size: 16px;
-  &:focus { outline: none; border-color: #3498db; }
+  &:focus { outline: none; border-color:rgb(19, 35, 46); }
 `;
 
 const Select = styled.select`
@@ -129,9 +134,10 @@ const CalendarWithDragDrop = ({ events, onUpdateAmount, onDeleteEvent, onAddEven
 
   const eventStyleGetter = (event) => ({
     style: {
-      backgroundColor: event.color, borderRadius: '4px', opacity: 0.9, color: 'white', border: 'none',
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 8px',
-      fontSize: '12px', fontWeight: '500'
+      backgroundColor: event.color, borderRadius: '4px', opacity: 0.95, color: 'white', border: 'none',
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      padding: '1px 6px',
+      fontSize: '122px', fontWeight: '500', lineHeight: 1.2
     }
   });
 
@@ -169,6 +175,7 @@ const CalendarWithDragDrop = ({ events, onUpdateAmount, onDeleteEvent, onAddEven
       }
       const incomeNet = +(baseAmount - savedAmount).toFixed(2);
 
+      // Add income transaction
       if (incomeNet > 0) {
         onAddEvent({
           type: 'income',
@@ -176,13 +183,15 @@ const CalendarWithDragDrop = ({ events, onUpdateAmount, onDeleteEvent, onAddEven
           amount: incomeNet,
           start,
           end: new Date(start.getTime() + 60 * 60 * 1000),
-          color: '#3498db' // income blue
+          // income blue
         });
       }
+      
+      // Add savings transaction if applicable
       if (savedAmount > 0) {
         onAddEvent({
           type: 'savings',
-          title: `Savings from ${createDesc}`,
+          title: `Savings`,
           amount: savedAmount,
           start,
           end: new Date(start.getTime() + 60 * 60 * 1000),
@@ -190,6 +199,7 @@ const CalendarWithDragDrop = ({ events, onUpdateAmount, onDeleteEvent, onAddEven
         });
       }
     } else {
+      // Add expense transaction
       onAddEvent({
         type: 'expense',
         title: createDesc,

@@ -43,10 +43,15 @@ router.get('/', async (req, res) => {
 });
 
 // Create new transaction (no authentication)
+// backend/src/routes/transactions-simple.js
+// ...top unchanged...
+
+// Create new transaction (no authentication)
 router.post('/', [
   body('description').trim().isLength({ min: 1, max: 200 }).withMessage('Description must be 1-200 characters'),
   body('amount').isFloat({ min: 0.01 }).withMessage('Amount must be greater than 0'),
-  body('type').isIn(['income', 'expense']).withMessage('Type must be income or expense'),
+  // allow savings
+  body('type').isIn(['income', 'expense', 'savings']).withMessage('Type must be income, expense, or savings'),
   body('date').optional().isISO8601().withMessage('Valid date required'),
   body('tags').optional().isArray().withMessage('Tags must be an array'),
   body('notes').optional().isLength({ max: 500 }).withMessage('Notes must be 500 characters or less')
@@ -59,33 +64,41 @@ router.post('/', [
 
     const { description, amount, type, date, tags, notes } = req.body;
 
-    // Create a default category if none exists
-    let categoryId;
-    try {
-      let defaultCategory = await Category.findOne({ name: 'General' });
-      if (!defaultCategory) {
-        defaultCategory = new Category({
-          name: 'General',
-          type: 'expense',
-          color: '#3498db'
-        });
-        await defaultCategory.save();
+    // Only attach a category for expenses.
+    let categoryId = null;
+    if (type === 'expense') {
+      try {
+        let defaultCategory = await Category.findOne({ name: 'General' });
+        if (!defaultCategory) {
+          defaultCategory = new Category({
+            name: 'General',
+            type: 'expense',
+            // use red for expense default
+            color: '#e74c3c',
+          });
+          await defaultCategory.save();
+        } else if (defaultCategory.type !== 'expense' || defaultCategory.color !== '#e74c3c') {
+          // normalize if previously created with wrong color/type
+          defaultCategory.type = 'expense';
+          defaultCategory.color = '#e74c3c';
+          await defaultCategory.save();
+        }
+        categoryId = defaultCategory._id;
+      } catch (e) {
+        console.error('Category error:', e);
+        categoryId = null;
       }
-      categoryId = defaultCategory._id;
-    } catch (error) {
-      console.error('Category error:', error);
-      categoryId = null;
     }
 
     const transaction = new Transaction({
       description,
       amount,
-      type,
-      category: categoryId,
+      type,                         // now supports 'savings'
+      category: categoryId,         // null for income/savings
       date: date ? new Date(date) : new Date(),
       tags: tags || [],
       notes,
-      user: null // No user authentication
+      user: null
     });
 
     await transaction.save();
@@ -93,7 +106,7 @@ router.post('/', [
 
     res.status(201).json({ success: true, data: transaction });
   } catch (error) {
-    console.error('Transaction creation error:', error);
+    console.error('Server error creating transaction:', error);
     res.status(500).json({ error: 'Server error creating transaction' });
   }
 });
@@ -145,44 +158,39 @@ router.delete('/:id', async (req, res) => {
 });
 
 // Get transaction summary
-router.get('/summary', async (req, res) => {
+router.get('/', async (req, res) => {
   try {
-    const { startDate, endDate } = req.query;
+    const { type, category, startDate, endDate, limit = 50, page = 1 } = req.query;
     
-    let matchQuery = {};
+    let query = {};
+    
+    if (type) query.type = type;
+    if (category) query.category = category;
     if (startDate || endDate) {
-      matchQuery.date = {};
-      if (startDate) matchQuery.date.$gte = new Date(startDate);
-      if (endDate) matchQuery.date.$lte = new Date(endDate);
+      query.date = {};
+      if (startDate) query.date.$gte = new Date(startDate);
+      if (endDate) query.date.$lte = new Date(endDate);
     }
 
-    const summary = await Transaction.aggregate([
-      { $match: matchQuery },
-      {
-        $group: {
-          _id: '$type',
-          total: { $sum: '$amount' },
-          count: { $sum: 1 }
-        }
+    const transactions = await Transaction.find(query)
+      .populate('category', 'name type color icon') // This line was already correct
+      .sort({ date: -1 })
+      .limit(limit * 1)
+      .skip((page - 1) * limit);
+
+    const total = await Transaction.countDocuments(query);
+
+    res.json({
+      success: true,
+      data: transactions,
+      pagination: {
+        current: parseInt(page),
+        pages: Math.ceil(total / limit),
+        total
       }
-    ]);
-
-    const result = {
-      income: 0,
-      expense: 0,
-      totalTransactions: 0
-    };
-
-    summary.forEach(item => {
-      result[item._id] = item.total;
-      result.totalTransactions += item.count;
     });
-
-    result.balance = result.income - result.expense;
-
-    res.json({ success: true, data: result });
   } catch (error) {
-    res.status(500).json({ error: 'Server error fetching summary' });
+    res.status(500).json({ error: 'Server error fetching transactions' });
   }
 });
 

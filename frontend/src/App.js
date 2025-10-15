@@ -20,11 +20,14 @@ const Sidebar = styled.div`
   overflow-y: auto;
 `;
 
+// frontend/src/App.js
 const MainContent = styled.div`
   flex: 1;
   display: flex;
   flex-direction: column;
   padding: 20px;
+  min-height: 0;   /* allow child to flex without overflow */
+  overflow: hidden;/* prevent double scrollbars */
 `;
 
 const Header = styled.div`
@@ -53,7 +56,6 @@ function App() {
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [currentDate, setCurrentDate] = useState(new Date());
 
-  // Load transactions from API
   useEffect(() => {
     loadTransactions();
   }, []);
@@ -63,16 +65,17 @@ function App() {
       const response = await fetch('http://localhost:4000/api/transactions-simple');
       const data = await response.json();
       
+
       if (data.success) {
         const transactions = data.data.map(t => ({
           id: t._id,
           title: t.description,
           amount: t.amount,
           type: t.type,
-          category: t.category?.name,
+          category: t.category?.name || 'General',
           start: new Date(t.date),
           end: new Date(t.date),
-          color: t.type === 'income' ? '#3498db' : '#e74c3c'
+          color: t.type === 'income' ? '#3498db' : t.type === 'savings' ? '#2ecc71' : '#e74c3c'
         }));
         setCalendarEvents(transactions);
       }
@@ -92,14 +95,13 @@ function App() {
 
       const response = await fetch('http://localhost:4000/api/transactions-simple', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(transactionData),
       });
 
       const data = await response.json();
       
+    
       if (data.success) {
         const newTransaction = {
           id: data.data._id,
@@ -109,11 +111,10 @@ function App() {
           category: data.data.category?.name,
           start: new Date(data.data.date),
           end: new Date(data.data.date),
-          color: data.data.type === 'income' ? '#3498db' : '#e74c3c'
+          color: event.color || (data.data.type === 'income' ? '#3498db' : data.data.type === 'savings' ? '#2ecc71' : '#e74c3c')
         };
         
         setCalendarEvents(prev => [...prev, newTransaction]);
-        console.log('✅ Transaction saved to MongoDB!', newTransaction);
       }
     } catch (error) {
       console.error('Failed to create transaction:', error);
@@ -125,19 +126,14 @@ function App() {
     try {
       const response = await fetch(`http://localhost:4000/api/transactions-simple/${eventId}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount: parseFloat(amount) }),
       });
 
       if (response.ok) {
         setCalendarEvents(prev =>
-          prev.map(event =>
-            event.id === eventId ? { ...event, amount: parseFloat(amount) } : event
-          )
+          prev.map(event => event.id === eventId ? { ...event, amount: parseFloat(amount) } : event)
         );
-        console.log('✅ Transaction updated in MongoDB!');
       }
     } catch (error) {
       console.error('Failed to update transaction:', error);
@@ -153,7 +149,6 @@ function App() {
 
       if (response.ok) {
         setCalendarEvents(prev => prev.filter(e => e.id !== eventId));
-        console.log('✅ Transaction deleted from MongoDB!');
       }
     } catch (error) {
       console.error('Failed to delete transaction:', error);
@@ -170,17 +165,16 @@ function App() {
             <AppContainer>
               <Sidebar>
                 <div style={{fontWeight:700, marginBottom:8}}>Budget App</div>
-                <div style={{opacity:.85}}>Click a date to add Income or Expense.</div>
                 <div style={{marginTop:12, fontSize:12, opacity:.8}}>
                   Legend:
                   <div style={{display:'flex',gap:6,alignItems:'center',marginTop:6}}>
-                    <span style={{width:10,height:10,borderRadius:99,background:'#3498db'}} /> Income (blue)
+                    <span style={{width:10,height:10,borderRadius:99,background:'#3498db'}} /> Income
                   </div>
                   <div style={{display:'flex',gap:6,alignItems:'center',marginTop:4}}>
-                    <span style={{width:10,height:10,borderRadius:99,background:'#2ecc71'}} /> Savings (green)
+                    <span style={{width:10,height:10,borderRadius:99,background:'#2ecc71'}} /> Savings 
                   </div>
                   <div style={{display:'flex',gap:6,alignItems:'center',marginTop:4}}>
-                    <span style={{width:10,height:10,borderRadius:99,background:'#e74c3c'}} /> Expenses (red)
+                    <span style={{width:10,height:10,borderRadius:99,background:'#e74c3c'}} /> Expenses 
                   </div>
                 </div>
                 <div style={{marginTop:16}}>

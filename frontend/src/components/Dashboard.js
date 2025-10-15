@@ -55,27 +55,42 @@ const Dashboard = ({ calendarEvents }) => {
   const savingsTotal = calendarEvents.filter(e => e.type === 'savings').reduce((s,e)=>s+(e.amount||0),0);
   const expenseTotal = calendarEvents.filter(e => e.type === 'expense').reduce((s,e)=>s+(e.amount||0),0);
 
-  const wantsTotal = calendarEvents.filter(e => e.type==='expense' && e.category==='Wants').reduce((s,e)=>s+(e.amount||0),0);
-  const billsTotal = calendarEvents.filter(e => e.type==='expense' && e.category==='Bills').reduce((s,e)=>s+(e.amount||0),0);
-  const otherTotal = calendarEvents.filter(e => e.type==='expense' && e.category==='Other').reduce((s,e)=>s+(e.amount||0),0);
+  // Get unique categories from actual data instead of hardcoding
+  const expenseCategories = [...new Set(calendarEvents
+    .filter(e => e.type === 'expense' && e.category)
+    .map(e => e.category)
+  )];
 
+  // Create dynamic category totals
+  const categoryTotals = expenseCategories.reduce((acc, category) => {
+    acc[category] = calendarEvents
+      .filter(e => e.type === 'expense' && e.category === category)
+      .reduce((s, e) => s + (e.amount || 0), 0);
+    return acc;
+  }, {});
+
+  // Create expense chart data dynamically
+  const expenseChartData = expenseCategories.map((category, index) => {
+    const colors = ['#f39c12', '#8e44ad', '#2c3e50', '#e67e22', '#9b59b6', '#34495e'];
+    return {
+      label: category,
+      value: categoryTotals[category],
+      color: colors[index % colors.length]
+    };
+  });
+
+  // ADD THIS MISSING incomeChartData definition
   const incomeChartData = [
     { label: 'Expenses', value: expenseTotal, color: '#e74c3c' },
     { label: 'Savings', value: savingsTotal, color: '#2ecc71' },
     { label: 'Remaining', value: Math.max(0, incomeTotal - expenseTotal - savingsTotal), color: '#bdc3c7' },
   ];
 
-  const expenseChartData = [
-    { label: 'Wants', value: wantsTotal, color: '#f39c12' },
-    { label: 'Bills', value: billsTotal, color: '#8e44ad' },
-    { label: 'Other', value: otherTotal, color: '#2c3e50' },
-  ];
-
   const pct = (part, whole) => whole > 0 ? ((part/whole)*100).toFixed(1) : '0.0';
 
   return (
     <Container>
-      <Title>Dashboard</Title>
+      <Title></Title>
       <Cards>
         <StatCard>
           <div style={{fontSize:12, color:'#7f8c8d'}}>Total Income</div>
@@ -116,15 +131,12 @@ const Dashboard = ({ calendarEvents }) => {
           <div style={{fontWeight:600, marginBottom:8}}>Expense Categories</div>
           <Pie size={240} data={expenseChartData} />
           <div style={{marginTop:10, fontSize:12}}>
-            <div style={{display:'flex',gap:8,alignItems:'center',marginBottom:4}}>
-              <span style={{width:10,height:10,borderRadius:99,background:'#f39c12'}} /> Wants: {pct(wantsTotal, expenseTotal)}%
-            </div>
-            <div style={{display:'flex',gap:8,alignItems:'center',marginBottom:4}}>
-              <span style={{width:10,height:10,borderRadius:99,background:'#8e44ad'}} /> Bills: {pct(billsTotal, expenseTotal)}%
-            </div>
-            <div style={{display:'flex',gap:8,alignItems:'center'}}>
-              <span style={{width:10,height:10,borderRadius:99,background:'#2c3e50'}} /> Other: {pct(otherTotal, expenseTotal)}%
-            </div>
+            {expenseChartData.map((item, index) => (
+              <div key={index} style={{display:'flex',gap:8,alignItems:'center',marginBottom:4}}>
+                <span style={{width:10,height:10,borderRadius:99,background:item.color}} />
+                {item.label}: {pct(item.value, expenseTotal)}%
+              </div>
+            ))}
           </div>
         </Section>
       </Row>

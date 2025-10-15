@@ -15,7 +15,7 @@ const transactionSchema = new mongoose.Schema({
   type: {
     type: String,
     required: [true, 'Transaction type is required'],
-    enum: ['income', 'expense'],
+    enum: ['income', 'expense', 'savings'],
     lowercase: true
   },
   date: {
